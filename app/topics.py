@@ -1,0 +1,47 @@
+TOPIC_CONFIG = {
+    "morning": {
+        "label": "Programming Languages Update",
+        "query": "programming language updates python java javascript c++ react node express",
+        "hashtags": [
+            "#Programming",
+            "#SoftwareEngineering",
+            "#Python",
+            "#JavaScript",
+            "#Java",
+            "#CPP",
+            "#ReactJS",
+            "#NodeJS",
+            "#DailyTechNews",
+        ],
+    },
+    "evening": {
+        "label": "AI & LLM Update",
+        "query": "AI updates LLM ChatGPT Claude Gemini open-source models",
+        "hashtags": [
+            "#AI",
+            "#LLM",
+            "#GenerativeAI",
+            "#MachineLearning",
+            "#OpenAI",
+            "#Claude",
+            "#Gemini",
+            "#AITools",
+            "#DailyTechNews",
+        ],
+    },
+    "night": {
+        "label": "Top MNC Tech Update",
+        "query": "top MNC tech company updates Microsoft Google Apple Amazon Meta NVIDIA",
+        "hashtags": [
+            "#TechIndustry",
+            "#BigTech",
+            "#Innovation",
+            "#EnterpriseAI",
+            "#DigitalTransformation",
+            "#Microsoft",
+            "#Google",
+            "#Amazon",
+            "#DailyTechNews",
+        ],
+    },
+}
