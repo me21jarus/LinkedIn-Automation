@@ -108,3 +108,15 @@ If provider uses UTC, convert from IST:
   del data\daily_tech_news.db
   ```
 - Post numbering now avoids duplicate key collisions when manually rerunning slots.
+
+### 3) `No news items found for selected slot`
+- Collector now uses **multiple free sources + fallbacks**:
+  - Hacker News Algolia (`search` + `search_by_date`)
+  - Google News RSS search
+- It also uses slot-specific fallback queries and then broad fallback queries.
+- If this still appears, likely reason is temporary network/source issue; retry after 2–5 minutes.
+- Quick connectivity checks from terminal:
+  ```bash
+  curl "https://hn.algolia.com/api/v1/search?query=python&tags=story"
+  curl "https://news.google.com/rss/search?q=python&hl=en-IN&gl=IN&ceid=IN:en"
+  ```

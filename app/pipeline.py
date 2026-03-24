@@ -22,9 +22,26 @@ def run_slot(settings: Settings, storage: Storage, slot: str) -> dict:
         raise ValueError(f"Invalid slot: {slot}")
 
     cfg = TOPIC_CONFIG[slot]
-    items = rank_news(fetch_news(cfg["query"], limit=15))
+    items = rank_news(
+        fetch_news(
+            cfg["query"],
+            limit=20,
+            fallback_queries=cfg.get("fallback_queries", []),
+        )
+    )
     if not items:
-        raise RuntimeError("No news items found for selected slot")
+        # Last fallback with very broad queries.
+        broad_fallback = {
+            "morning": ["programming language updates", "software development news"],
+            "evening": ["AI news", "LLM updates"],
+            "night": ["big tech company news", "global technology company updates"],
+        }
+        items = rank_news(fetch_news(cfg["label"], limit=20, fallback_queries=broad_fallback.get(slot, [])))
+    if not items:
+        raise RuntimeError(
+            "No news items found for selected slot after all fallbacks. "
+            "This is usually due to temporary source/network issues. Please retry in a few minutes."
+        )
 
     selected = None
     for item in items:
@@ -37,7 +54,14 @@ def run_slot(settings: Settings, storage: Storage, slot: str) -> dict:
         break
 
     if not selected:
-        raise RuntimeError("No unique item found after dedup checks")
+        # Graceful fallback: if topic similarity is too strict, choose freshest unseen URL.
+        selected = next((item for item in items if not storage.is_article_seen(item)), None)
+
+    if not selected:
+        raise RuntimeError(
+            "No unique item found after dedup checks (all fetched URLs were already used). "
+            "Try clearing old DB records or rerun after some time."
+        )
 
     post_number = storage.get_next_post_number(slot)
     day_index = storage.get_day_from_post_number(post_number)

@@ -2,6 +2,11 @@ TOPIC_CONFIG = {
     "morning": {
         "label": "Programming Languages Update",
         "query": "programming language updates python java javascript c++ react node express",
+        "fallback_queries": [
+            "python java javascript release notes",
+            "react nodejs framework updates",
+            "software engineering language ecosystem news",
+        ],
         "hashtags": [
             "#Programming",
             "#SoftwareEngineering",
@@ -17,6 +22,11 @@ TOPIC_CONFIG = {
     "evening": {
         "label": "AI & LLM Update",
         "query": "AI updates LLM ChatGPT Claude Gemini open-source models",
+        "fallback_queries": [
+            "latest AI model updates",
+            "LLM release updates OpenAI Anthropic Google",
+            "generative AI tools news",
+        ],
         "hashtags": [
             "#AI",
             "#LLM",
@@ -32,6 +42,11 @@ TOPIC_CONFIG = {
     "night": {
         "label": "Top MNC Tech Update",
         "query": "top MNC tech company updates Microsoft Google Apple Amazon Meta NVIDIA",
+        "fallback_queries": [
+            "big tech company quarterly product updates",
+            "Microsoft Google Amazon Apple Meta Nvidia news",
+            "enterprise technology strategy updates",
+        ],
         "hashtags": [
             "#TechIndustry",
             "#BigTech",
