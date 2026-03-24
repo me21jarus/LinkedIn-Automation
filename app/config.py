@@ -1,96 +1,67 @@
+"""Application configuration and environment loading."""
+
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from pathlib import Path
+from functools import lru_cache
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _to_bool(value: str | None, default: bool = False) -> bool:
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 @dataclass(frozen=True)
 class Settings:
-    timezone: str
-    db_path: str
-    gemini_api_key: str
-    gemini_model: str
-    linkedin_access_token: str
-    linkedin_org_id: str
-    telegram_bot_token: str
-    telegram_chat_id: str
-    pexels_api_key: str
-    dry_run: bool
+    """Runtime settings loaded from environment variables."""
 
+    app_name: str = os.getenv("APP_NAME", "LinkedIn Daily Tech News Automation Agent")
+    environment: str = os.getenv("ENVIRONMENT", "production")
+    timezone: str = os.getenv("TIMEZONE", "Asia/Kolkata")
+    database_path: str = os.getenv("DATABASE_PATH", "app_data.sqlite3")
+    scheduler_enabled: bool = _to_bool(os.getenv("SCHEDULER_ENABLED"), default=True)
 
-def _load_dotenv(dotenv_path: str = ".env") -> bool:
-    candidates = [
-        Path.cwd() / dotenv_path,
-        Path(__file__).resolve().parent.parent / dotenv_path,
-    ]
-    path = next((p for p in candidates if p.exists()), None)
-    if path is None:
-        return False
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
 
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = value
-    return True
+    telegram_bot_token: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
+    telegram_chat_id: str = os.getenv("TELEGRAM_CHAT_ID", "")
 
-
-def _require_all(names: list[str]) -> dict[str, str]:
-    values: dict[str, str] = {}
-    missing: list[str] = []
-    for name in names:
-        value = os.getenv(name, "").strip()
-        if not value:
-            missing.append(name)
-        else:
-            values[name] = value
-    if missing:
-        raise ValueError(
-            "Missing required environment variables: "
-            + ", ".join(missing)
-            + ". Create a .env file from .env.example or set these in your deployment provider."
-        )
-    return values
-
-
-def _resolve_db_path(raw_path: str) -> str:
-    path = Path(raw_path)
-    if not path.is_absolute():
-        project_root = Path(__file__).resolve().parent.parent
-        path = project_root / path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    return str(path)
-
-
-def load_settings() -> Settings:
-    _load_dotenv()
-    dry_run = os.getenv("DRY_RUN", "false").lower() == "true"
-    required_names = ["GEMINI_API_KEY"]
-    if not dry_run:
-        required_names.extend(
-            [
-                "LINKEDIN_ACCESS_TOKEN",
-                "LINKEDIN_ORG_ID",
-                "TELEGRAM_BOT_TOKEN",
-                "TELEGRAM_CHAT_ID",
-            ]
-        )
-    required = _require_all(required_names)
-
-    return Settings(
-        timezone=os.getenv("TIMEZONE", "Asia/Kolkata"),
-        db_path=_resolve_db_path(os.getenv("DB_PATH", "data/daily_tech_news.db")),
-        gemini_api_key=required["GEMINI_API_KEY"],
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-1.5-flash"),
-        linkedin_access_token=os.getenv("LINKEDIN_ACCESS_TOKEN", "").strip(),
-        linkedin_org_id=os.getenv("LINKEDIN_ORG_ID", "").strip(),
-        telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
-        telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
-        pexels_api_key=os.getenv("PEXELS_API_KEY", "").strip(),
-        dry_run=dry_run,
+    linkedin_client_id: str = os.getenv("LINKEDIN_CLIENT_ID", "")
+    linkedin_client_secret: str = os.getenv("LINKEDIN_CLIENT_SECRET", "")
+    linkedin_redirect_uri: str = os.getenv("LINKEDIN_REDIRECT_URI", "")
+    linkedin_org_id: str = os.getenv("LINKEDIN_ORG_ID", "")
+    linkedin_scopes: str = os.getenv(
+        "LINKEDIN_SCOPES",
+        "r_liteprofile r_emailaddress rw_organization_admin w_organization_social offline_access",
     )
+
+    # LinkedIn headers/version knobs can be adjusted without code changes.
+    linkedin_api_base_v2: str = os.getenv("LINKEDIN_API_BASE_V2", "https://api.linkedin.com/v2")
+    linkedin_auth_base: str = os.getenv("LINKEDIN_AUTH_BASE", "https://www.linkedin.com/oauth/v2")
+    linkedin_api_version: str = os.getenv("LINKEDIN_API_VERSION", "202401")
+
+    request_timeout_seconds: int = int(os.getenv("REQUEST_TIMEOUT_SECONDS", "30"))
+    news_fetch_limit: int = int(os.getenv("NEWS_FETCH_LIMIT", "20"))
+
+    @property
+    def linkedin_org_urn(self) -> str:
+        if not self.linkedin_org_id:
+            return ""
+        return f"urn:li:organization:{self.linkedin_org_id}"
+
+    def linkedin_scope_list(self) -> list[str]:
+        return [scope.strip() for scope in self.linkedin_scopes.split() if scope.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return a cached settings object."""
+
+    return Settings()

@@ -1,1 +1,1 @@
-"""Daily Tech News automation package."""
+"""LinkedIn automation application package."""

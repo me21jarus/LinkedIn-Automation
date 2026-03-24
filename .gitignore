@@ -1,63 +1,8 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-ENV/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# Virtual environments
-.venv
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Environment variables
 .env
-.env.local
-.env.*.local
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
-
-# Logs
-*.log
-logs/
-
-# Database
-*.db
-*.sqlite
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
 *.sqlite3
-
-# OS
+app_data.sqlite3
 .DS_Store
-Thumbs.db
-
-# Project specific
-config/
-output/
-downloads/
-data/
-temp/

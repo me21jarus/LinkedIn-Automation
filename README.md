@@ -1,122 +1,231 @@
-# Daily Tech News - LinkedIn + Telegram Automation
+# LinkedIn Daily Tech News Automation Agent (Cloud Edition)
 
-Automates 3 daily posts for your LinkedIn page **Daily Tech News** and mirrors each post to Telegram.
+Production-ready FastAPI automation system that fetches daily tech news, generates structured LinkedIn posts with Gemini, uploads images, publishes to a LinkedIn **organization page**, mirrors to Telegram, and runs on a fixed IST schedule.
 
-## What it does
-- Fetches trending topic-relevant news
-- Deduplicates against previously posted content
-- Uses Gemini to generate a clean LinkedIn post
-- Publishes to LinkedIn Page + Telegram
-- Maintains post numbering format: `day.slot` (example: `1.1`, `1.2`, `1.3`)
+---
 
-## Daily slots
-- `morning` (10:00 AM IST): Programming language updates
-- `evening` (6:00 PM IST): AI/LLM updates
-- `night` (2:00 AM IST): Top MNC tech updates
+## Features
 
-## Project structure
-- `main.py` - slot runner CLI entrypoint
-- `app/pipeline.py` - end-to-end orchestration
-- `app/collector.py` - topic news collection and ranking
-- `app/writer.py` - Gemini post generation
-- `app/publisher_linkedin.py` - LinkedIn publish client
-- `app/publisher_telegram.py` - Telegram publish client
-- `app/storage.py` - SQLite history, dedup, numbering
+- ✅ Fetches trending tech news for 3 daily categories
+- ✅ Generates polished LinkedIn content using Gemini API
+- ✅ Uploads image assets to LinkedIn and publishes via UGC Posts API
+- ✅ Posts as **organization** (`urn:li:organization:{id}`), not personal profile
+- ✅ Sends same post + image to Telegram
+- ✅ Tracks daily post numbering (`1.1`, `1.2`, `1.3`, `2.1`...)
+- ✅ Prevents duplicate topics on same day
+- ✅ Includes OAuth 2.0 auth URL + callback + token refresh handling
+- ✅ Render/Railway compatible with background scheduler + active web server
 
-## Setup
-0. Install Python first (required):
-   - Download Python 3.11+ from https://www.python.org/downloads/
-   - During install, enable **Add python.exe to PATH**
-   - Verify:
-   ```bash
-   python --version
-   ```
+---
 
-1. Install dependencies:
+## Daily Schedule (IST)
+
+- **10:00 AM** → Programming Languages
+- **6:00 PM** → AI News
+- **2:00 AM** → MNC News
+
+Implemented using APScheduler with `Asia/Kolkata` timezone.
+
+---
+
+## Project Structure
+
+```text
+linkedin-automation/
+│
+├── app/
+│   ├── main.py
+│   ├── scheduler.py
+│   ├── bootstrap.py
+│   ├── config.py
+│   ├── constants.py
+│   ├── linkedin_api/
+│   │   ├── auth.py
+│   │   ├── post.py
+│   │   ├── media.py
+│   ├── services/
+│   │   ├── automation_agent.py
+│   │   ├── news_fetcher.py
+│   │   ├── content_generator.py
+│   │   ├── image_fetcher.py
+│   │   ├── telegram_sender.py
+│   ├── db/
+│   │   ├── database.py
+│   └── utils/
+│       └── http.py
+│
+├── docs/
+│   └── architecture.md
+├── requirements.txt
+├── .env.example
+├── Procfile
+├── runtime.txt
+└── README.md
+```
+
+---
+
+## Environment Variables
+
+Copy `.env.example` to `.env` and configure:
+
+```env
+GEMINI_API_KEY=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+
+LINKEDIN_CLIENT_ID=
+LINKEDIN_CLIENT_SECRET=
+LINKEDIN_REDIRECT_URI=
+LINKEDIN_ORG_ID=
+```
+
+Other optional knobs are already included in `.env.example`.
+
+---
+
+## Local Setup
+
+1. **Create and activate virtual environment**
+2. **Install dependencies**
    ```bash
    pip install -r requirements.txt
    ```
-2. Copy env file and set values:
+3. **Create env file**
    ```bash
    copy .env.example .env
    ```
-3. Export env vars in your deployment provider (or load `.env` locally).
+4. **Run app**
+   ```bash
+   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+   ```
+5. Open:
+   - `http://localhost:8000/health`
+   - `http://localhost:8000/docs`
 
-## Where DB is stored and how it is connected
-- Database engine: **SQLite**
-- Default file path: `data/daily_tech_news.db` (inside project folder)
-- Controlled by env var: `DB_PATH`
-- Connection is created in `app/storage.py` via:
-  - `sqlite3.connect(db_path)`
-  - tables auto-created: `posts`, `seen_articles`
+---
 
-### What is saved in DB
-- `posts`: post number (like `1.1`), slot, generated content, source URLs, LinkedIn/Telegram IDs
-- `seen_articles`: hashed article URLs/titles used for deduplication
+## LinkedIn API Access Setup (Organization Posting)
 
-> Note: In many cloud containers, local disk can be ephemeral. For long-term persistence use a mounted volume or move to Postgres.
+## 1) Create LinkedIn Developer App
 
-## Run manually
-```bash
-python main.py --slot morning
-python main.py --slot evening
-python main.py --slot night
+- Go to LinkedIn Developer Portal
+- Create app and link it to your company page
+
+## 2) Add Products / Access
+
+Request/enable products required for organization posting:
+
+- **Share on LinkedIn**
+- **Marketing Developer Platform** (or equivalent organization social posting access)
+
+> LinkedIn approval requirements vary by region/account type. Ensure org posting permissions are granted before production use.
+
+## 3) Configure OAuth
+
+- Set redirect URL in app settings to match `LINKEDIN_REDIRECT_URI`
+- Example callback route in this app:
+  - `https://your-domain.com/auth/linkedin/callback`
+
+## 4) Required Scopes
+
+Default configured scopes:
+
+- `r_liteprofile`
+- `r_emailaddress`
+- `rw_organization_admin`
+- `w_organization_social`
+- `offline_access`
+
+## 5) Get Organization ID
+
+Use your company page URL or LinkedIn org APIs/admin tooling to find org ID, then set:
+
+```env
+LINKEDIN_ORG_ID=12345678
 ```
 
-## Scheduler (cloud)
-Create 3 cron jobs in Railway/Render/GitHub Actions:
-- 10:00 IST → `python main.py --slot morning`
-- 18:00 IST → `python main.py --slot evening`
-- 02:00 IST → `python main.py --slot night`
+App uses this as author:
 
-If provider uses UTC, convert from IST:
-- 10:00 IST = 04:30 UTC
-- 18:00 IST = 12:30 UTC
-- 02:00 IST = 20:30 UTC (previous day UTC)
+`urn:li:organization:{LINKEDIN_ORG_ID}`
 
-## Deployment (Railway/Render quick steps)
-1. Push this repo to GitHub.
-2. Create new service from the repo in Railway/Render.
-3. Set start command to a no-op web process or keep only cron jobs (platform dependent).
-4. Add environment variables from `.env.example`.
-5. Add 3 cron jobs with commands:
-   - `python main.py --slot morning`
-   - `python main.py --slot evening`
-   - `python main.py --slot night`
-6. Start with `DRY_RUN=true`, validate output/logs, then set `DRY_RUN=false`.
+---
 
-## Important notes
-- Keep `DRY_RUN=true` for testing.
-- Set `DRY_RUN=false` only after verifying your API credentials.
-- Current LinkedIn publishing implementation sends text post; image upload endpoint flow can be added as next enhancement.
-- News source uses HN Algolia free endpoint as base; you can add more sources for stronger coverage.
+## OAuth Flow (How It Works)
 
-## Troubleshooting
-### 1) `.env` not loading / missing env variables
-- Ensure file is named exactly `.env` (not `.env.txt`)
-- Ensure `.env` is in project root (same level as `main.py`)
-- Run command from project root:
-  ```bash
-  python main.py --slot morning
-  ```
-- In `DRY_RUN=true`, only `GEMINI_API_KEY` is mandatory.
+1. Call `GET /auth/linkedin/url`
+2. Open returned `authorization_url` in browser
+3. Approve app permissions
+4. LinkedIn redirects to `/auth/linkedin/callback`
+5. App exchanges `code` for access/refresh tokens and stores in SQLite
+6. Token refresh is handled automatically when near expiry
+   - Manual refresh endpoint: `POST /auth/linkedin/refresh`
 
-### 2) Storage / DB errors
-- DB file should be auto-created at `data/daily_tech_news.db`.
-- If you changed schema and old DB conflicts, delete the DB and rerun:
-  ```bash
-  del data\daily_tech_news.db
-  ```
-- Post numbering now avoids duplicate key collisions when manually rerunning slots.
+Check status:
 
-### 3) `No news items found for selected slot`
-- Collector now uses **multiple free sources + fallbacks**:
-  - Hacker News Algolia (`search` + `search_by_date`)
-  - Google News RSS search
-- It also uses slot-specific fallback queries and then broad fallback queries.
-- If this still appears, likely reason is temporary network/source issue; retry after 2–5 minutes.
-- Quick connectivity checks from terminal:
-  ```bash
-  curl "https://hn.algolia.com/api/v1/search?query=python&tags=story"
-  curl "https://news.google.com/rss/search?q=python&hl=en-IN&gl=IN&ceid=IN:en"
-  ```
+- `GET /auth/linkedin/status`
+
+---
+
+## Key API Endpoints
+
+- `GET /health` → app + scheduler + token health
+- `GET /auth/linkedin/url` → authorization URL
+- `GET /auth/linkedin/callback` → OAuth callback handler
+- `POST /auth/linkedin/refresh` → refresh token manually
+- `GET /linkedin/profile/me` → test profile API + org URN visibility
+- `POST /posts/run/{category_key}` → trigger manual run
+- `GET /posts/recent` → recent posting history
+- `GET /scheduler/jobs` → cron schedule visibility
+
+Valid `category_key` values:
+
+- `programming_languages`
+- `ai_news`
+- `mnc_news`
+
+---
+
+## Deployment — Render
+
+1. Push repo to GitHub
+2. Create **Web Service** on Render
+3. Use:
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+4. Add all environment variables from `.env.example`
+5. Deploy
+
+Because scheduler runs inside FastAPI lifespan, scheduled jobs run while web dyno is alive.
+
+---
+
+## Deployment — Railway
+
+1. Create new Railway project from GitHub repo
+2. Ensure install command uses `requirements.txt`
+3. Set start command:
+   - `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+4. Add environment variables
+5. Deploy
+
+---
+
+## Persistence Note (Free Tier)
+
+This project uses SQLite (`app_data.sqlite3`). On free cloud tiers, filesystem may be ephemeral depending on provider plan.
+
+- For persistent history/tokens, attach a persistent volume (if available), or
+- Move DB layer to managed Postgres for long-term production reliability.
+
+---
+
+## Reliability & Production Readiness
+
+- Retry mechanism with exponential backoff for HTTP calls
+- Token refresh handling + OAuth state protection
+- Structured logging
+- Failure tracking in DB with error message storage
+- Clean modular architecture for maintainability
+
+For deep technical flow, see: `docs/architecture.md`
