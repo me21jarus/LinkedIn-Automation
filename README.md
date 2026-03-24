@@ -24,6 +24,14 @@ Automates 3 daily posts for your LinkedIn page **Daily Tech News** and mirrors e
 - `app/storage.py` - SQLite history, dedup, numbering
 
 ## Setup
+0. Install Python first (required):
+   - Download Python 3.11+ from https://www.python.org/downloads/
+   - During install, enable **Add python.exe to PATH**
+   - Verify:
+   ```bash
+   python --version
+   ```
+
 1. Install dependencies:
    ```bash
    pip install -r requirements.txt
@@ -33,6 +41,20 @@ Automates 3 daily posts for your LinkedIn page **Daily Tech News** and mirrors e
    copy .env.example .env
    ```
 3. Export env vars in your deployment provider (or load `.env` locally).
+
+## Where DB is stored and how it is connected
+- Database engine: **SQLite**
+- Default file path: `data/daily_tech_news.db` (inside project folder)
+- Controlled by env var: `DB_PATH`
+- Connection is created in `app/storage.py` via:
+  - `sqlite3.connect(db_path)`
+  - tables auto-created: `posts`, `seen_articles`
+
+### What is saved in DB
+- `posts`: post number (like `1.1`), slot, generated content, source URLs, LinkedIn/Telegram IDs
+- `seen_articles`: hashed article URLs/titles used for deduplication
+
+> Note: In many cloud containers, local disk can be ephemeral. For long-term persistence use a mounted volume or move to Postgres.
 
 ## Run manually
 ```bash
@@ -52,8 +74,37 @@ If provider uses UTC, convert from IST:
 - 18:00 IST = 12:30 UTC
 - 02:00 IST = 20:30 UTC (previous day UTC)
 
+## Deployment (Railway/Render quick steps)
+1. Push this repo to GitHub.
+2. Create new service from the repo in Railway/Render.
+3. Set start command to a no-op web process or keep only cron jobs (platform dependent).
+4. Add environment variables from `.env.example`.
+5. Add 3 cron jobs with commands:
+   - `python main.py --slot morning`
+   - `python main.py --slot evening`
+   - `python main.py --slot night`
+6. Start with `DRY_RUN=true`, validate output/logs, then set `DRY_RUN=false`.
+
 ## Important notes
 - Keep `DRY_RUN=true` for testing.
 - Set `DRY_RUN=false` only after verifying your API credentials.
 - Current LinkedIn publishing implementation sends text post; image upload endpoint flow can be added as next enhancement.
 - News source uses HN Algolia free endpoint as base; you can add more sources for stronger coverage.
+
+## Troubleshooting
+### 1) `.env` not loading / missing env variables
+- Ensure file is named exactly `.env` (not `.env.txt`)
+- Ensure `.env` is in project root (same level as `main.py`)
+- Run command from project root:
+  ```bash
+  python main.py --slot morning
+  ```
+- In `DRY_RUN=true`, only `GEMINI_API_KEY` is mandatory.
+
+### 2) Storage / DB errors
+- DB file should be auto-created at `data/daily_tech_news.db`.
+- If you changed schema and old DB conflicts, delete the DB and rerun:
+  ```bash
+  del data\daily_tech_news.db
+  ```
+- Post numbering now avoids duplicate key collisions when manually rerunning slots.

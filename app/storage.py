@@ -64,7 +64,7 @@ class Storage:
         slot_map = {"morning": 1, "evening": 2, "night": 3}
         row = self.conn.execute("SELECT day_index, slot FROM posts ORDER BY id DESC LIMIT 1").fetchone()
         if not row:
-            return "1.1" if slot == "morning" else ("1.2" if slot == "evening" else "1.3")
+            return f"1.{slot_map[slot]}"
 
         last_day = int(row["day_index"])
         last_slot = row["slot"]
@@ -72,7 +72,16 @@ class Storage:
             day = last_day + 1
         else:
             day = last_day
-        return f"{day}.{slot_map[slot]}"
+
+        # Ensure unique post_number even if a slot is re-run manually.
+        # If today's slot already exists, move to next day for this slot.
+        slot_index = slot_map[slot]
+        while self.conn.execute(
+            "SELECT 1 FROM posts WHERE post_number=? LIMIT 1",
+            (f"{day}.{slot_index}",),
+        ).fetchone():
+            day += 1
+        return f"{day}.{slot_index}"
 
     def is_topic_repeated(self, signature: str, lookback: int = 30) -> bool:
         rows = self.conn.execute(
